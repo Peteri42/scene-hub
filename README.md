@@ -9,7 +9,8 @@ Laravel web app for authoring, previewing, scheduling and triggering scenes.
 | Path | What | Stack |
 | --- | --- | --- |
 | `engine/` | Light-effects daemon — plays effects and scenes, publishes to Zigbee2MQTT | Rust (rumqttc, tokio) |
-| `web/` | Scene editor, schedules, triggers, status — LAN web UI | Laravel 13, PHP 8.4, SQLite |
+| `web/` | Backend: scene store (SQLite), scheduler, triggers, REST API; optional web views | Laravel 13, PHP 8.4, SQLite |
+| `desktop/` | Native scene editor GUI — talks to the backend REST API, live state via MQTT | Rust (Slint) |
 | `docs/` | Architecture and the MQTT topic contract | md |
 
 The engine deliberately keeps the existing topic contract
@@ -46,5 +47,5 @@ branch conventions are documented here and enforced by hand.)
 
 - [x] M0 scaffold: repo, Laravel skeleton (SQLite), engine skeleton
 - [ ] M1 Rust engine: effects (breathe, candle, rainbow, wave), snapshot/restore, scene playback
-- [ ] M2 Laravel GUI: scene editor, preview, schedules, TV-input trigger
-- [ ] M3 converge: Android scene list, voice "prehraj scenu", retire Python daemon
+- [ ] M2 backend API: scenes CRUD, play intent, schedules; Slint desktop app
+- [ ] M3 converge: Android scene list via `scenehub/scenes`, voice "prehraj scenu", retire Python daemon

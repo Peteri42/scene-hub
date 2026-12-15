@@ -2,9 +2,9 @@
 
     phone / desktop                    PC (MilleniumFalcon)
     ┌──────────────┐   HTTP   ┌─────────────────────────────────────┐
-    │ Scene Hub web│ ───────► │ Laravel (php artisan serve :8080)   │
-    │ (browser,    │          │  scenes, schedules, triggers,       │
-    │  Android)    │          │  history — SQLite                   │
+    │ GUIs: Slint  │ ───────► │ Laravel = BACKEND (serve :8080)     │
+    │ native app,  │  REST    │  scene store (SQLite), scheduler,   │
+    │ web views    │          │  triggers, REST API /api/scenes     │
     └──────────────┘          └───────────┬─────────────────────────┘
                                           │ publish "play scene X"
                                           ▼
@@ -25,11 +25,17 @@
   publishes retained `lightsfx/status` exactly like `lights-fx.py`, so every
   existing client (GTK panel, Android app, voice control, waybar pill) is
   unaffected. New scene-level topics live under `scenehub/*`.
-- **Scenes are data owned by Laravel.** The editor stores scene definitions
-  (steps: bulbs, color/kelvin/brightness, fade times). The engine fetches
-  them over HTTP (`GET /api/scenes`), caches them, and plays them when it
-  sees `scenehub/play`. Laravel never touches effects directly — it only
-  publishes play/stop intents. This keeps one writer per layer.
+- **One backend, two UIs.** Laravel owns the scene definitions (steps:
+  bulbs, color/kelvin/brightness, fade times) in SQLite — the single source
+  of truth — and exposes a REST API (`GET/POST /api/scenes`, play intent →
+  MQTT publish). Two clients: the **Slint native desktop app** (primary
+  authoring UI) and optional Laravel web views. Clients never write the DB
+  directly; all changes go through the API. The engine fetches scenes from
+  the API, caches them, and plays them on `scenehub/play`. Laravel never
+  touches effects directly — it only publishes play/stop intents.
+- **Phone stays MQTT-only.** The engine republishes the scene registry
+  (fetched from the API) as retained `scenehub/scenes`, so the Android app
+  browses and plays scenes without reaching the web server.
 - **Engine = only continuous publisher.** Effect loops publish ≤1 cmd/s/bulb
   with a `transition` value so bulbs interpolate — proven by the Python
   daemon and kept as the design point.
@@ -48,6 +54,7 @@
 | `lightsfx/status` | engine → everyone (retained + LWT) | `{"bulb_1":"wave",...}` — null when idle |
 | `scenehub/play` | Laravel → engine | `{"scene":"relax","preview":false}` |
 | `scenehub/stop` | Laravel → engine | `{"target":"all"}` |
+| `scenehub/scenes` | engine → everyone (retained) | scene registry mirror for MQTT-only clients (phone) |
 | `zigbee2mqtt/<bulb>/set` `/get`, `zigbee2mqtt/<bulb>` | engine ↔ Z2MQTT | standard Z2MQTT |
 
 ## Parity checklist before retiring lights-fx.py
