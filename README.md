@@ -33,6 +33,13 @@ cd engine && cargo run            # skeleton: connects and logs lightsfx/command
 # Web app
 cd web && php artisan serve --host 0.0.0.0 --port 8080
 php artisan migrate               # SQLite at web/database/database.sqlite
+
+# Desktop GUI (Slint) — starts fine with backend/broker down (shows
+# disconnected states); scene list + play/stop over REST, live bulb
+# swatches over MQTT (zigbee2mqtt/bulb_1..3 retained reports).
+cd desktop && cargo run
+# Env: SCENEHUB_API (default http://127.0.0.1:8080),
+#      SCENE_BROKER_HOST / SCENE_BROKER_PORT (default 127.0.0.1:1883)
 ```
 
 ## Git flow

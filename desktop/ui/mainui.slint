@@ -1,0 +1,295 @@
+// Scene Hub desktop — M2b native GUI markup.
+// Dark palette: bg #161926, cards #24283c, text #cdd6f4,
+// accents: green #3fb37f (play), red #e06c75 (stop/error).
+
+import { ScrollView } from "std-widgets.slint";
+
+// Preview toggle: std CheckBox can't be tinted for our dark theme,
+// so a small custom checkbox with an explicit text color.
+component PreviewCheck inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 96px;
+    height: 30px;
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 7px;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: #6c7086;
+            background: checked ? #3fb37f : transparent;
+            Text {
+                text: checked ? "✓" : "";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: #161926;
+                font-size: 12px;
+            }
+        }
+        Text {
+            text: "preview";
+            color: #cdd6f4;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        clicked => { root.toggled(!checked); }
+    }
+}
+
+// One row in the scene list. `slug` is the stable identifier used for play.
+export struct SceneRow {
+    name: string,
+    description: string,
+    steps-label: string,
+    slug: string,
+}
+
+// Small accent-colored button (std Button cannot be tinted per-instance).
+component FxButton inherits Rectangle {
+    in property <string> label;
+    in property <length> btn-width: 96px;
+    in property <color> accent: #3fb37f;
+    in property <color> text-color: #161926;
+    callback clicked();
+
+    width: btn-width;
+    height: 30px;
+    border-radius: 6px;
+    background: accent;
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    if ta.pressed: Rectangle {
+        border-radius: 6px;
+        background: #00000044;
+    }
+    Text {
+        text: label;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        color: text-color;
+        font-size: 12px;
+        font-weight: 600;
+    }
+}
+
+// One live bulb swatch: colored circle (dimmed by brightness), gray "off"
+// disc when OFF, dark "-" placeholder when no state has been seen yet.
+component BulbCell inherits Rectangle {
+    in property <string> label;
+    in property <bool> known: false;
+    in property <bool> on: false;
+    in property <int> red: 128;
+    in property <int> green: 128;
+    in property <int> blue: 128;
+
+    width: 104px;
+    height: 84px;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Rectangle {
+            height: 44px;
+            width: 44px;
+            horizontal-stretch: 0;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: #3a3f55;
+            background: !known ? #1c1f2e : (on ? rgb(red, green, blue) : #2b2f42);
+            Text {
+                text: !known ? "-" : (on ? "" : "off");
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: #6c7086;
+                font-size: 11px;
+            }
+        }
+        Text {
+            text: label;
+            horizontal-alignment: center;
+            color: #cdd6f4;
+            font-size: 11px;
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Scene Hub";
+    preferred-width: 760px;
+    preferred-height: 520px;
+    min-width: 520px;
+    min-height: 400px;
+    background: #161926;
+
+    in property <[SceneRow]> scenes;
+    in property <string> error-text;
+    in-out property <bool> preview;
+
+    // Three bulbs, fixed slots: bulb_1 .. bulb_3.
+    in property <string> bulb1-label: "bulb_1";
+    in property <bool> bulb1-known: false;
+    in property <bool> bulb1-on: false;
+    in property <int> bulb1-red: 128;
+    in property <int> bulb1-green: 128;
+    in property <int> bulb1-blue: 128;
+    in property <string> bulb2-label: "bulb_2";
+    in property <bool> bulb2-known: false;
+    in property <bool> bulb2-on: false;
+    in property <int> bulb2-red: 128;
+    in property <int> bulb2-green: 128;
+    in property <int> bulb2-blue: 128;
+    in property <string> bulb3-label: "bulb_3";
+    in property <bool> bulb3-known: false;
+    in property <bool> bulb3-on: false;
+    in property <int> bulb3-red: 128;
+    in property <int> bulb3-green: 128;
+    in property <int> bulb3-blue: 128;
+
+    callback refresh();
+    callback stop-all();
+    callback play(string);
+
+    property <bool> has-scenes: root.scenes.length > 0;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        // Header
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: "Scene Hub";
+                color: #cdd6f4;
+                font-size: 18px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            PreviewCheck {
+                checked: root.preview;
+                toggled(v) => { root.preview = v; }
+            }
+            FxButton {
+                label: "Refresh";
+                accent: #3a3f55;
+                text-color: #cdd6f4;
+                clicked => { root.refresh(); }
+            }
+            FxButton {
+                label: "Stop All";
+                accent: #e06c75;
+                clicked => { root.stop-all(); }
+            }
+        }
+
+        // Error banner (API unreachable, 502 on play/stop, bad responses)
+        if root.error-text != "": Rectangle {
+            height: 36px;
+            border-radius: 6px;
+            background: #e06c7522;
+            border-width: 1px;
+            border-color: #e06c75;
+            Text {
+                text: root.error-text;
+                color: #e06c75;
+                font-size: 12px;
+                vertical-alignment: center;
+                x: 10px;
+                overflow: elide;
+            }
+        }
+
+        // Scene list
+        ScrollView {
+            VerticalLayout {
+                width: parent.width;
+                spacing: 10px;
+                padding-right: 4px;
+
+                for scene in root.scenes: Rectangle {
+                    min-height: 76px;
+                    border-radius: 8px;
+                    background: #24283c;
+                    HorizontalLayout {
+                        padding: 12px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            spacing: 3px;
+                            Text {
+                                text: scene.name;
+                                color: #cdd6f4;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: scene.description;
+                                color: #a6adc8;
+                                font-size: 11px;
+                                wrap: TextWrap.word-wrap;
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                            Text {
+                                text: scene.steps-label;
+                                color: #6c7086;
+                                font-size: 10px;
+                            }
+                        }
+                        FxButton {
+                            label: "Play";
+                            btn-width: 76px;
+                            accent: #3fb37f;
+                            clicked => { root.play(scene.slug); }
+                        }
+                    }
+                }
+
+                if !root.has-scenes: Text {
+                    text: root.error-text == "" ? "No scenes loaded — press Refresh." : "";
+                    color: #6c7086;
+                    font-size: 12px;
+                    height: 32px;
+                }
+            }
+        }
+
+        // Live bulb row
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            BulbCell {
+                label: root.bulb1-label;
+                known: root.bulb1-known;
+                on: root.bulb1-on;
+                red: root.bulb1-red;
+                green: root.bulb1-green;
+                blue: root.bulb1-blue;
+            }
+            BulbCell {
+                label: root.bulb2-label;
+                known: root.bulb2-known;
+                on: root.bulb2-on;
+                red: root.bulb2-red;
+                green: root.bulb2-green;
+                blue: root.bulb2-blue;
+            }
+            BulbCell {
+                label: root.bulb3-label;
+                known: root.bulb3-known;
+                on: root.bulb3-on;
+                red: root.bulb3-red;
+                green: root.bulb3-green;
+                blue: root.bulb3-blue;
+            }
+        }
+    }
+}

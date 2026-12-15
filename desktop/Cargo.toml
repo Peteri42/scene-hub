@@ -1,0 +1,22 @@
+[package]
+name = "scene-hub-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Scene Hub native desktop GUI (Slint) — play scenes, live bulb state"
+
+# Threading model (see src/main.rs for the wiring):
+# - HTTP (ureq, blocking) runs on short-lived std::thread workers; results are
+#   posted back to the UI via slint::invoke_from_event_loop — never on the UI thread.
+# - MQTT uses rumqttc's async client confined to one dedicated thread with a
+#   current-thread tokio runtime; parsed bulb states are posted to the UI the
+#   same way (only plain Send data crosses the boundary).
+[dependencies]
+slint = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = "2"
+rumqttc = "0.24"
+tokio = { version = "1", features = ["rt", "time", "sync"] }
+
+[build-dependencies]
+slint-build = "1"
