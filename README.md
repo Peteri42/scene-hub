@@ -53,6 +53,6 @@ branch conventions are documented here and enforced by hand.)
 ## Status
 
 - [x] M0 scaffold: repo, Laravel skeleton (SQLite), engine skeleton
-- [ ] M1 Rust engine: effects (breathe, candle, rainbow, wave), snapshot/restore, scene playback
-- [ ] M2 backend API: scenes CRUD, play intent, schedules; Slint desktop app
-- [ ] M3 converge: Android scene list via `scenehub/scenes`, voice "prehraj scenu", retire Python daemon
+- [x] M1 Rust engine: effects (breathe, candle, rainbow, wave), snapshot/restore — verified 27 tests; live bulb parity run still pending
+- [x] M2 backend API (scenes CRUD, play/stop intents, health) + Slint desktop app — scheduler not built yet
+- [ ] M3: engine consumes `scenehub/play` (+ retained `scenehub/scenes` mirror), scheduler, Android scene list, voice "prehraj scenu", retire Python daemon
