@@ -28,8 +28,11 @@ use tokio::sync::mpsc;
 use crate::commands::BULBS;
 use crate::engine::{Engine, Publisher, NULL_STATUS, TOPIC_COMMAND, TOPIC_STATUS};
 
-const BROKER_HOST: &str = "127.0.0.1";
-const BROKER_PORT: u16 = 1883;
+/// Broker defaults to localhost; override with SCENE_BROKER_HOST (the LAN
+/// broker has moved between the PC and the Steam Deck before — e.g.
+/// SCENE_BROKER_HOST=192.168.0.102).
+const DEFAULT_BROKER_HOST: &str = "127.0.0.1";
+const DEFAULT_BROKER_PORT: u16 = 1883;
 /// Main loop period, like Python's `time.sleep(0.2)`.
 const TICK_PERIOD: Duration = Duration::from_millis(200);
 /// How long to let snapshot `get` reports land before reading the cache.
@@ -46,6 +49,15 @@ fn now_secs() -> f64 {
 
 fn active_flag() -> bool {
     std::env::var("SCENE_ENGINE_ACTIVE").map(|v| v == "1").unwrap_or(false)
+}
+
+fn broker_addr() -> (String, u16) {
+    let host = std::env::var("SCENE_BROKER_HOST").unwrap_or_else(|_| DEFAULT_BROKER_HOST.into());
+    let port = std::env::var("SCENE_BROKER_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(DEFAULT_BROKER_PORT);
+    (host, port)
 }
 
 /// Publishes over the rumqttc client. Publishes attempted while the broker is
@@ -112,9 +124,11 @@ fn main() -> Result<()> {
 
 async fn run() -> Result<()> {
     let active = active_flag();
-    eprintln!("scene-engine starting (active={active})");
+    let (host, port) = broker_addr();
+    let broker = format!("{host}:{port}");
+    eprintln!("scene-engine starting (active={active}, broker={broker})");
 
-    let mut opts = MqttOptions::new("scene-engine", BROKER_HOST, BROKER_PORT);
+    let mut opts = MqttOptions::new("scene-engine", host, port);
     opts.set_keep_alive(Duration::from_secs(20));
     // LWT parity with lights-fx.py: a dead engine must not leave stale effect
     // status behind. Only enabled once this engine is THE engine.
@@ -135,6 +149,7 @@ async fn run() -> Result<()> {
         client.clone(),
         connected.clone(),
         tx,
+        broker,
     ));
 
     let mut out = if active {
@@ -203,6 +218,7 @@ async fn handle_events(
     client: AsyncClient,
     connected: Arc<AtomicBool>,
     tx: mpsc::UnboundedSender<Ev>,
+    broker: String,
 ) {
     // Subscribe to the command topic plus the exact per-bulb report topics,
     // like Python's repeated `-t zigbee2mqtt/bulb_N`.
@@ -214,7 +230,7 @@ async fn handle_events(
         match event_loop.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
                 connected.store(true, Ordering::Relaxed);
-                eprintln!("connected to broker at {BROKER_HOST}:{BROKER_PORT}");
+                eprintln!("connected to broker at {broker}");
                 // (Re)subscribe on every connect: the broker forgets
                 // subscriptions after a clean-session reconnect.
                 for t in &subs {
