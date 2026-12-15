@@ -28,6 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'mqtt' => [
+        'host' => env('MQTTHOST', '127.0.0.1'),
+        'port' => (int) env('MQTTPORT', 1883),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
