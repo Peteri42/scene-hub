@@ -1,0 +1,50 @@
+# Scene Hub
+
+Programmable lighting scenes for the three Zigbee RGB+CCT bulbs on this
+network: a Rust effects engine talking MQTT (Zigbee2MQTT + Mosquitto) and a
+Laravel web app for authoring, previewing, scheduling and triggering scenes.
+
+## Layout
+
+| Path | What | Stack |
+| --- | --- | --- |
+| `engine/` | Light-effects daemon — plays effects and scenes, publishes to Zigbee2MQTT | Rust (rumqttc, tokio) |
+| `web/` | Scene editor, schedules, triggers, status — LAN web UI | Laravel 13, PHP 8.4, SQLite |
+| `docs/` | Architecture and the MQTT topic contract | md |
+
+The engine deliberately keeps the existing topic contract
+(`lightsfx/command`, `lightsfx/status`) so `lights-panel.py`, the Android
+Lights app, voice control and the waybar pill keep working unchanged. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Toolchains (all userland, no system packages)
+
+- PHP: `~/.local/share/php/php` (static 8.4.15), linked at `~/.local/bin/php`
+- Composer: `~/.local/bin/composer` (composer.phar)
+- Rust: rustup at `~/.cargo` (`source ~/.cargo/env`)
+
+## Development
+
+```bash
+# Engine
+cd engine && cargo run            # skeleton: connects and logs lightsfx/command
+
+# Web app
+cd web && php artisan serve --host 0.0.0.0 --port 8080
+php artisan migrate               # SQLite at web/database/database.sqlite
+```
+
+## Git flow
+
+This repo follows git-flow: `main` holds releases, `develop` is the
+integration branch, work happens on `feature/<name>` branches merged into
+`develop` with `--no-ff`; releases merge `develop` → `main`, tagged
+`v<semver>`, then back into `develop`. (`pacman -S gitflow` optional; the
+branch conventions are documented here and enforced by hand.)
+
+## Status
+
+- [x] M0 scaffold: repo, Laravel skeleton (SQLite), engine skeleton
+- [ ] M1 Rust engine: effects (breathe, candle, rainbow, wave), snapshot/restore, scene playback
+- [ ] M2 Laravel GUI: scene editor, preview, schedules, TV-input trigger
+- [ ] M3 converge: Android scene list, voice "prehraj scenu", retire Python daemon

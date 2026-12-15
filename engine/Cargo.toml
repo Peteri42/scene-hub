@@ -1,0 +1,12 @@
+[package]
+name = "scene-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Scene Hub light-effects engine — MQTT-native replacement for lights-fx.py"
+
+[dependencies]
+anyhow = "1"
+rumqttc = "0.24"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }

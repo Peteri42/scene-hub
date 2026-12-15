@@ -1,0 +1,6 @@
+engine/target/
+web/vendor/
+web/node_modules/
+web/.env
+web/database/*.sqlite
+.DS_Store
